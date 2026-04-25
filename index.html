@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>First Principles Atlas</title>
+  <style>
+    :root {
+      --paper: #1f1f1f;
+      --paper-deep: #494949;
+      --ink: #1f2c2a;
+      --muted: #61726b;
+      --panel: rgba(255, 251, 245, 0.62);
+      --panel-border: rgba(48, 74, 68, 0.12);
+      --shadow: 0 24px 70px rgba(39, 58, 58, 0.12), 0 8px 18px rgba(39, 58, 58, 0.08);
+      --accent-root: #4f857c;
+      --accent-1: #6b9584;
+      --accent-2: #b28562;
+      --accent-3: #8d9367;
+      --accent-4: #7b889b;
+      --accent-5: #8b7668;
+      --soft-white: rgba(135, 207, 255, 0.78);
+      --selection: rgba(79, 133, 124, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      overflow: hidden;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 18%, rgba(133, 181, 173, 0.34), transparent 28%),
+        radial-gradient(circle at 82% 22%, rgba(214, 165, 122, 0.22), transparent 26%),
+        radial-gradient(circle at 74% 78%, rgba(151, 177, 135, 0.18), transparent 24%),
+        linear-gradient(180deg, var(--paper) 0%, var(--paper-deep) 100%);
+      font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: auto;
+      pointer-events: none;
+      border-radius: 999px;
+      filter: blur(60px);
+      opacity: 0.6;
+      animation: drift 22s ease-in-out infinite alternate;
+    }
+
+    body::before {
+      width: 34rem;
+      height: 34rem;
+      top: -10rem;
+      right: -6rem;
+      background: rgba(118, 162, 154, 0.14);
+    }
+
+    body::after {
+      width: 28rem;
+      height: 28rem;
+      bottom: -8rem;
+      left: -6rem;
+      background: rgba(219, 176, 137, 0.16);
+      animation-duration: 28s;
+    }
+
+    .graph {
+      position: fixed;
+      inset: 0;
+      isolation: isolate;
+    }
+
+    #links {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      z-index: 1;
+    }
+
+    #nodes {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+
+    .panel {
+      position: fixed;
+      z-index: 5;
+      backdrop-filter: blur(18px);
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      top: 1.5rem;
+      left: 1.5rem;
+      width: min(28rem, calc(100vw - 3rem));
+      padding: 1.35rem 1.5rem 1.45rem;
+      border-radius: 1.6rem;
+    }
+
+    .hero__eyebrow,
+    .guide__title,
+    .inspector__label,
+    .button--ghost {
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .hero__eyebrow {
+      margin: 0 0 0.5rem;
+      font-size: 0.72rem;
+      color: rgba(39, 58, 58, 0.58);
+    }
+
+    .hero h1 {
+      margin: 0;
+      max-width: 10ch;
+      font-size: clamp(2.4rem, 4vw, 4rem);
+      line-height: 0.92;
+      letter-spacing: -0.05em;
+      font-weight: 700;
+    }
+
+    .hero p {
+      margin: 0.9rem 0 0;
+      max-width: 28rem;
+      font-size: 1rem;
+      line-height: 1.55;
+      color: rgba(31, 44, 42, 0.72);
+    }
+
+    .guide {
+      top: 1.5rem;
+      right: 1.5rem;
+      width: min(18rem, calc(100vw - 3rem));
+      padding: 1.1rem 1.2rem 1.15rem;
+      border-radius: 1.4rem;
+    }
+
+    .guide__title {
+      margin: 0;
+      font-size: 0.72rem;
+      color: rgba(39, 58, 58, 0.58);
+    }
+
+    .guide ul {
+      list-style: none;
+      padding: 0;
+      margin: 0.8rem 0 0;
+      display: grid;
+      gap: 0.55rem;
+      color: rgba(31, 44, 42, 0.72);
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+
+    .guide li::before {
+      content: "+";
+      display: inline-block;
+      width: 1rem;
+      color: rgba(79, 133, 124, 0.92);
+    }
+
+    .inspector {
+      left: 1.5rem;
+      bottom: 1.5rem;
+      width: min(30rem, calc(100vw - 3rem));
+      padding: 1.25rem;
+      border-radius: 1.6rem;
+    }
+
+    .inspector__top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .inspector__label {
+      margin: 0;
+      font-size: 0.72rem;
+      color: rgba(39, 58, 58, 0.58);
+    }
+
+    .inspector__meta {
+      margin: 0;
+      font-size: 0.85rem;
+      color: rgba(31, 44, 42, 0.55);
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+    }
+
+    .inspector__path {
+      margin: 0 0 0.9rem;
+      color: rgba(31, 44, 42, 0.62);
+      font-size: 0.94rem;
+      line-height: 1.45;
+      min-height: 1.45em;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 8.8rem;
+      resize: none;
+      border: 1px solid rgba(49, 73, 68, 0.12);
+      border-radius: 1.1rem;
+      padding: 1rem 1.05rem;
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--ink);
+      font: inherit;
+      font-size: 1rem;
+      line-height: 1.55;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      outline: none;
+      transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    }
+
+    textarea:focus {
+      border-color: rgba(79, 133, 124, 0.34);
+      background: rgba(255, 255, 255, 0.7);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 0.24rem rgba(79, 133, 124, 0.08);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.7rem;
+      margin-top: 0.95rem;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 160ms ease, box-shadow 180ms ease, background 180ms ease, color 180ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .button {
+      padding: 0.84rem 1.18rem;
+      font-size: 0.95rem;
+      color: #baf7e7;
+      background: linear-gradient(135deg, #46756f 0%, #6e8f87 100%);
+      box-shadow: 0 14px 26px rgba(70, 117, 111, 0.24);
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+    }
+
+    .button--secondary {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.58);
+      box-shadow: 0 10px 22px rgba(45, 64, 64, 0.08);
+    }
+
+    .button--ghost {
+      padding: 0.84rem 0.4rem;
+      background: transparent;
+      color: rgba(31, 44, 42, 0.55);
+      box-shadow: none;
+      font-size: 0.74rem;
+    }
+
+    .status {
+      margin-top: 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.7rem 1rem;
+      font-size: 0.88rem;
+      color: rgba(31, 44, 42, 0.56);
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+    }
+
+    .status span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .status span::before {
+      content: "";
+      width: 0.42rem;
+      height: 0.42rem;
+      border-radius: 50%;
+      background: rgba(79, 133, 124, 0.65);
+      box-shadow: 0 0 0 0.3rem rgba(79, 133, 124, 0.08);
+    }
+
+    .node {
+      position: absolute;
+      width: clamp(11rem, 17vw, 15rem);
+      min-width: 11rem;
+      max-width: 16rem;
+      transform: translate3d(0, 0, 0) translate(-50%, -50%);
+      touch-action: none;
+      user-select: none;
+      will-change: transform;
+    }
+
+    .node__card {
+      position: relative;
+      padding: 1rem 1.15rem 1.05rem;
+      border-radius: 1.45rem;
+      border: 1px solid rgba(41, 61, 57, 0.12);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(252, 248, 241, 0.76) 100%);
+      box-shadow:
+        0 18px 36px rgba(31, 44, 42, 0.1),
+        0 4px 10px rgba(31, 44, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      overflow: visible;
+      transition: box-shadow 180ms ease, border-color 180ms ease, background 180ms ease;
+    }
+
+    .node__card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, var(--accent), rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0));
+      -webkit-mask:
+        linear-gradient(#e9d5d5 0 0) content-box,
+        linear-gradient(#cebcbc 0 0);
+      -webkit-mask-composite: xor;
+      mask:
+        linear-gradient(#bda9a9 0 0) content-box,
+        linear-gradient(#c2b3b3 0 0);
+      mask-composite: exclude;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    .node__card::after {
+      content: "";
+      position: absolute;
+      inset: 14% 10% auto;
+      height: 45%;
+      border-radius: 999px;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.34), transparent 70%);
+      pointer-events: none;
+      opacity: 0.75;
+    }
+
+    .node__kind {
+      position: relative;
+      z-index: 1;
+      font-size: 0.7rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(31, 44, 42, 0.54);
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+    }
+
+    .node__text {
+      position: relative;
+      z-index: 1;
+      margin-top: 0.72rem;
+      color: var(--ink);
+      font-size: 1rem;
+      line-height: 1.46;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .node__add {
+      position: absolute;
+      top: -0.55rem;
+      right: -0.55rem;
+      width: 2.2rem;
+      height: 2.2rem;
+      display: inline-grid;
+      place-items: center;
+      color: #305d57;
+      font-size: 1.25rem;
+      line-height: 1;
+      background: radial-gradient(circle at 30% 30%, #c79393, #e8efeb 70%);
+      box-shadow: 0 12px 28px rgba(48, 93, 87, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      opacity: 0;
+      transform: scale(0.9);
+    }
+
+    .node:hover .node__add,
+    .node.is-selected .node__add {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .node.is-selected .node__card {
+      border-color: rgba(79, 133, 124, 0.28);
+      box-shadow:
+        0 24px 46px rgba(31, 44, 42, 0.14),
+        0 10px 20px rgba(79, 133, 124, 0.08),
+        0 0 0 0.35rem var(--selection),
+        inset 0 1px 0 rgba(255, 255, 255, 0.84);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(249, 245, 238, 0.82) 100%);
+    }
+
+    .node.is-root {
+      width: clamp(15rem, 23vw, 20rem);
+      max-width: 20rem;
+    }
+
+    .node.is-root .node__card {
+      padding: 1.2rem 1.3rem 1.25rem;
+      border-radius: 1.6rem;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.93) 0%, rgba(247, 242, 233, 0.86) 100%);
+    }
+
+    .node.is-root .node__text {
+      font-size: 1.12rem;
+      line-height: 1.48;
+    }
+
+    .link--glow {
+      fill: none;
+      stroke: rgba(79, 133, 124, 0.1);
+      stroke-width: 12;
+      stroke-linecap: round;
+    }
+
+    .link--core {
+      fill: none;
+      stroke: rgba(79, 133, 124, 0.28);
+      stroke-width: 1.8;
+      stroke-linecap: round;
+    }
+
+    .empty-state {
+      position: fixed;
+      inset: auto 1.5rem 1.5rem auto;
+      z-index: 4;
+      font-size: 0.9rem;
+      color: rgba(31, 44, 42, 0.44);
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+      pointer-events: none;
+    }
+
+    @keyframes drift {
+      from {
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      to {
+        transform: translate3d(-1.6rem, 1.3rem, 0) scale(1.08);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .hero,
+      .guide,
+      .inspector {
+        width: calc(100vw - 2rem);
+        left: 1rem;
+        right: 1rem;
+      }
+
+      .hero,
+      .guide {
+        top: 1rem;
+      }
+
+      .guide {
+        top: auto;
+        bottom: 17.5rem;
+      }
+
+      .inspector {
+        bottom: 1rem;
+      }
+
+      .hero h1 {
+        max-width: none;
+        font-size: clamp(2rem, 11vw, 3.1rem);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .hero {
+        top: 0.75rem;
+        padding: 0.92rem 1rem 1rem;
+        border-radius: 1.25rem;
+      }
+
+      .hero p:not(.hero__eyebrow) {
+        margin-top: 0.65rem;
+        font-size: 0.9rem;
+        line-height: 1.42;
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .hero h1 {
+        font-size: clamp(1.85rem, 10vw, 2.65rem);
+      }
+
+      .guide {
+        display: none;
+      }
+
+      .inspector {
+        padding: 0.95rem;
+        border-radius: 1.25rem;
+      }
+
+      .inspector__top {
+        margin-bottom: 0.7rem;
+      }
+
+      .inspector__path {
+        display: none;
+      }
+
+      textarea {
+        min-height: 5.5rem;
+        padding: 0.88rem 0.92rem;
+        font-size: 0.97rem;
+      }
+
+      .actions {
+        gap: 0.55rem;
+        margin-top: 0.75rem;
+      }
+
+      .button {
+        padding: 0.72rem 1rem;
+        font-size: 0.92rem;
+      }
+
+      .button--ghost {
+        padding: 0.72rem 0.18rem;
+        font-size: 0.7rem;
+      }
+
+      .status {
+        margin-top: 0.72rem;
+        gap: 0.48rem 0.78rem;
+        font-size: 0.8rem;
+      }
+
+      .node {
+        width: clamp(10rem, 56vw, 13.5rem);
+      }
+
+      .node.is-root {
+        width: clamp(13rem, 72vw, 18rem);
+      }
+
+      .empty-state {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section class="panel hero" aria-label="About this tool">
+    <p class="hero__eyebrow">Visual thinking for hard problems</p>
+    <h1>First Principles Atlas</h1>
+    <p>
+      Start with the central problem, then peel away assumptions. Select any node to edit it, use the
+      small plus to break it into a deeper truth, and drag thoughts around while the map keeps breathing.
+    </p>
+  </section>
+
+  <aside class="panel guide" aria-label="Prompting guide">
+    <p class="guide__title">Questions to ask next</p>
+    <ul>
+      <li>What must be true no matter what?</li>
+      <li>Which constraint is physical, economic, or human?</li>
+      <li>What remains after assumptions are removed?</li>
+    </ul>
+  </aside>
+
+  <section class="panel inspector" aria-label="Selected node editor">
+    <div class="inspector__top">
+      <p class="inspector__label">Selected thought</p>
+      <p class="inspector__meta" id="selectionMeta">Root problem</p>
+    </div>
+    <p class="inspector__path" id="selectionPath"></p>
+    <textarea
+      id="nodeEditor"
+      spellcheck="true"
+      placeholder="Describe the irreducible truth, limit, or dependency here..."
+      aria-label="Selected node text"
+    ></textarea>
+    <div class="actions">
+      <button class="button" id="addChildButton" type="button">Deepen thought</button>
+      <button class="button button--secondary" id="recenterButton" type="button">Recenter map</button>
+      <button class="button button--secondary" id="pauseButton" type="button">Pause motion</button>
+      <button class="button--ghost" id="resetButton" type="button">Fresh start</button>
+    </div>
+    <div class="status">
+      <span id="depthStatus">Depth 0</span>
+      <span id="countStatus">1 node</span>
+      <span id="flowStatus">Flowing</span>
+    </div>
+  </section>
+
+  <div class="graph" id="graph">
+    <svg id="links" aria-hidden="true">
+      <defs>
+        <filter id="soft-glow">
+          <feGaussianBlur stdDeviation="7" />
+        </filter>
+      </defs>
+    </svg>
+    <div id="nodes" aria-label="First principles graph"></div>
+  </div>
+
+  <div class="empty-state">Auto-saves in your browser</div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "first-principles-atlas-v1";
+      const PROMPTS = [
+        "A core truth...",
+        "A non-negotiable constraint...",
+        "An irreducible fact...",
+        "A dependency that must hold...",
+        "A physical or economic limit...",
+        "A truth that survives new assumptions..."
+      ];
+      const ACCENTS = [
+        "var(--accent-root)",
+        "var(--accent-1)",
+        "var(--accent-2)",
+        "var(--accent-3)",
+        "var(--accent-4)",
+        "var(--accent-5)"
+      ];
+
+      const nodesLayer = document.getElementById("nodes");
+      const linksSvg = document.getElementById("links");
+      const heroPanel = document.querySelector(".hero");
+      const inspectorPanel = document.querySelector(".inspector");
+      const editor = document.getElementById("nodeEditor");
+      const addChildButton = document.getElementById("addChildButton");
+      const recenterButton = document.getElementById("recenterButton");
+      const pauseButton = document.getElementById("pauseButton");
+      const resetButton = document.getElementById("resetButton");
+      const selectionPath = document.getElementById("selectionPath");
+      const selectionMeta = document.getElementById("selectionMeta");
+      const depthStatus = document.getElementById("depthStatus");
+      const countStatus = document.getElementById("countStatus");
+      const flowStatus = document.getElementById("flowStatus");
+
+      const nodeElements = new Map();
+      const linkElements = new Map();
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let nodeCounter = 1;
+      let selectedId = "n0";
+      let paused = false;
+      let needsMeasure = true;
+      let saveTimer = 0;
+      let nodes = [];
+      let links = [];
+      let centerTarget = { x: width / 2, y: height / 2 };
+
+      function refreshCenterTarget() {
+        const heroRect = heroPanel.getBoundingClientRect();
+        const inspectorRect = inspectorPanel.getBoundingClientRect();
+
+        if (width <= 900) {
+          const top = heroRect.bottom + 32;
+          const bottom = inspectorRect.top - 32;
+          const targetY = bottom > top ? top + (bottom - top) / 2 : height * 0.56;
+          centerTarget = {
+            x: width / 2,
+            y: Math.max(height * 0.28, Math.min(height * 0.76, targetY))
+          };
+          return;
+        }
+
+        const leftEdge = Math.max(heroRect.right, inspectorRect.right) + 56;
+        const targetX = leftEdge + Math.max(140, (width - leftEdge) * 0.48);
+        centerTarget = {
+          x: Math.max(width * 0.42, Math.min(width * 0.78, targetX)),
+          y: height / 2
+        };
+      }
+
+      function defaultGraph() {
+        nodeCounter = 1;
+        selectedId = "n0";
+        nodes = [
+          {
+            id: "n0",
+            text: "How can we make clean energy abundant and reliable for everyone?",
+            depth: 0,
+            parentId: null,
+            x: centerTarget.x,
+            y: centerTarget.y,
+            vx: 0,
+            vy: 0,
+            radius: 120,
+            width: 260,
+            height: 132,
+            seed: Math.random() * Math.PI * 2,
+            dragging: false
+          }
+        ];
+        links = [];
+      }
+
+      function loadState() {
+        defaultGraph();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.nodes) || !parsed.nodes.length) {
+            return;
+          }
+
+          nodes = parsed.nodes.map((node) => ({
+            id: String(node.id),
+            text: typeof node.text === "string" ? node.text : "",
+            depth: Number.isFinite(node.depth) ? node.depth : 0,
+            parentId: node.parentId === null ? null : String(node.parentId),
+            x: Number.isFinite(node.x) ? node.x : centerTarget.x,
+            y: Number.isFinite(node.y) ? node.y : centerTarget.y,
+            vx: Number.isFinite(node.vx) ? node.vx : 0,
+            vy: Number.isFinite(node.vy) ? node.vy : 0,
+            radius: Number.isFinite(node.radius) ? node.radius : 100,
+            width: Number.isFinite(node.width) ? node.width : 220,
+            height: Number.isFinite(node.height) ? node.height : 110,
+            seed: Number.isFinite(node.seed) ? node.seed : Math.random() * Math.PI * 2,
+            dragging: false
+          }));
+
+          links = Array.isArray(parsed.links)
+            ? parsed.links
+                .filter((link) => link && typeof link.source === "string" && typeof link.target === "string")
+                .map((link) => ({
+                  id: `${link.source}->${link.target}`,
+                  source: link.source,
+                  target: link.target
+                }))
+            : [];
+
+          nodeCounter = Number.isFinite(parsed.nodeCounter) ? parsed.nodeCounter : nodes.length;
+          selectedId = nodes.some((node) => node.id === parsed.selectedId)
+            ? parsed.selectedId
+            : nodes[0].id;
+        } catch (error) {
+          console.warn("Unable to restore saved map:", error);
+          defaultGraph();
+        }
+      }
+
+      function queueSave() {
+        window.clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(saveState, 180);
+      }
+
+      function requestMeasure() {
+        needsMeasure = true;
+      }
+
+      function saveState() {
+        const payload = {
+          nodeCounter,
+          selectedId,
+          nodes: nodes.map((node) => ({
+            id: node.id,
+            text: node.text,
+            depth: node.depth,
+            parentId: node.parentId,
+            x: node.x,
+            y: node.y,
+            vx: node.vx,
+            vy: node.vy,
+            radius: node.radius,
+            width: node.width,
+            height: node.height,
+            seed: node.seed
+          })),
+          links: links.map((link) => ({
+            source: link.source,
+            target: link.target
+          }))
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      }
+
+      function getNode(id) {
+        return nodes.find((node) => node.id === id) || null;
+      }
+
+      function getRoot() {
+        return nodes.find((node) => node.parentId === null) || nodes[0] || null;
+      }
+
+      function accentForDepth(depth) {
+        return ACCENTS[Math.min(depth, ACCENTS.length - 1)];
+      }
+
+      function lineageFor(node) {
+        const chain = [];
+        let current = node;
+        while (current) {
+          chain.unshift(current.text.trim() || "Untitled thought");
+          current = current.parentId ? getNode(current.parentId) : null;
+        }
+        return chain;
+      }
+
+      function promptFor(parent) {
+        return PROMPTS[(nodeCounter + parent.depth) % PROMPTS.length];
+      }
+
+      function clampNode(node) {
+        const halfWidth = (node.width || 220) / 2 + 18;
+        const halfHeight = (node.height || 110) / 2 + 18;
+        if (node.x < halfWidth) {
+          node.x = halfWidth;
+          node.vx *= -0.3;
+        } else if (node.x > width - halfWidth) {
+          node.x = width - halfWidth;
+          node.vx *= -0.3;
+        }
+
+        if (node.y < halfHeight) {
+          node.y = halfHeight;
+          node.vy *= -0.3;
+        } else if (node.y > height - halfHeight) {
+          node.y = height - halfHeight;
+          node.vy *= -0.3;
+        }
+      }
+
+      function recenterGraph() {
+        const root = getRoot();
+        if (!root) {
+          return;
+        }
+        refreshCenterTarget();
+        const dx = centerTarget.x - root.x;
+        const dy = centerTarget.y - root.y;
+        nodes.forEach((node) => {
+          node.x += dx;
+          node.y += dy;
+          node.vx *= 0.45;
+          node.vy *= 0.45;
+          clampNode(node);
+        });
+        queueSave();
+      }
+
+      function resetGraph() {
+        const confirmed = window.confirm("Start a fresh map? This clears the current graph from the browser.");
+        if (!confirmed) {
+          return;
+        }
+        localStorage.removeItem(STORAGE_KEY);
+        nodeElements.forEach((element) => element.remove());
+        linkElements.forEach((element) => element.remove());
+        nodeElements.clear();
+        linkElements.clear();
+        defaultGraph();
+        syncDom();
+        selectNode("n0");
+        queueSave();
+      }
+
+      function spawnChild(parentId) {
+        const parent = getNode(parentId);
+        if (!parent) {
+          return;
+        }
+        const angle = width <= 900
+          ? (Math.random() > 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.9
+          : Math.random() * Math.PI * 2;
+        const distance = 180 + Math.min(parent.depth * 18, 52);
+        const child = {
+          id: `n${nodeCounter}`,
+          text: promptFor(parent),
+          depth: parent.depth + 1,
+          parentId: parent.id,
+          x: parent.x + Math.cos(angle) * distance,
+          y: parent.y + Math.sin(angle) * distance,
+          vx: parent.vx + Math.cos(angle) * 2.2,
+          vy: parent.vy + Math.sin(angle) * 2.2,
+          radius: 100,
+          width: 220,
+          height: 110,
+          seed: Math.random() * Math.PI * 2,
+          dragging: false
+        };
+
+        if (width <= 900) {
+          child.y = Math.max(centerTarget.y - 70, Math.min(centerTarget.y + 70, child.y));
+        }
+
+        nodeCounter += 1;
+        nodes.push(child);
+        links.push({
+          id: `${parent.id}->${child.id}`,
+          source: parent.id,
+          target: child.id
+        });
+        syncDom();
+        selectNode(child.id, true);
+        queueSave();
+      }
+
+      function describeNode(node) {
+        if (!node) {
+          return "No node selected";
+        }
+        if (node.depth === 0) {
+          return "Root problem";
+        }
+        return `Depth ${node.depth} truth`;
+      }
+
+      function selectNode(id, focusEditor = false) {
+        if (!getNode(id)) {
+          return;
+        }
+        selectedId = id;
+        const selected = getNode(selectedId);
+        editor.value = selected.text;
+        autoGrowEditor();
+        refreshCenterTarget();
+
+        const path = lineageFor(selected)
+          .map((part) => part.slice(0, 40))
+          .join(" / ");
+        selectionPath.textContent = path;
+        selectionMeta.textContent = describeNode(selected);
+        depthStatus.textContent = `Depth ${selected.depth}`;
+        countStatus.textContent = `${nodes.length} ${nodes.length === 1 ? "node" : "nodes"}`;
+        flowStatus.textContent = paused ? "Paused" : "Flowing";
+
+        nodeElements.forEach((element, nodeId) => {
+          element.classList.toggle("is-selected", nodeId === selectedId);
+        });
+
+        if (focusEditor) {
+          editor.focus();
+          editor.select();
+        }
+      }
+
+      function autoGrowEditor() {
+        editor.style.height = "0px";
+        const minimum = width <= 640 ? 96 : 142;
+        const nextHeight = Math.max(minimum, Math.min(260, editor.scrollHeight));
+        editor.style.height = `${nextHeight}px`;
+      }
+
+      function linkPath(source, target) {
+        const dx = target.x - source.x;
+        const dy = target.y - source.y;
+        const distance = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / distance;
+        const ny = dx / distance;
+        const bend = Math.min(42, distance * 0.14) * (Math.sin(source.seed + target.seed) > 0 ? 1 : -1);
+        const mx = (source.x + target.x) / 2;
+        const my = (source.y + target.y) / 2;
+        return `M ${source.x} ${source.y} Q ${mx + nx * bend} ${my + ny * bend} ${target.x} ${target.y}`;
+      }
+
+      function syncDom() {
+        linksSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+        const liveNodeIds = new Set(nodes.map((node) => node.id));
+        nodeElements.forEach((element, nodeId) => {
+          if (!liveNodeIds.has(nodeId)) {
+            element.remove();
+            nodeElements.delete(nodeId);
+          }
+        });
+
+        nodes.forEach((node) => {
+          let element = nodeElements.get(node.id);
+          if (!element) {
+            element = document.createElement("article");
+            element.className = "node";
+            element.dataset.id = node.id;
+            element.innerHTML = `
+              <div class="node__card">
+                <button class="node__add" type="button" aria-label="Add deeper truth">+</button>
+                <div class="node__kind"></div>
+                <div class="node__text"></div>
+              </div>
+            `;
+
+            const addButton = element.querySelector(".node__add");
+            addButton.addEventListener("click", (event) => {
+              event.stopPropagation();
+              spawnChild(node.id);
+            });
+
+            element.addEventListener("click", () => {
+              selectNode(node.id);
+            });
+
+            element.addEventListener("pointerdown", (event) => {
+              if (event.target.closest(".node__add")) {
+                return;
+              }
+              const activeNode = getNode(node.id);
+              if (!activeNode) {
+                return;
+              }
+
+              selectNode(activeNode.id);
+              activeNode.dragging = true;
+              activeNode.vx = 0;
+              activeNode.vy = 0;
+
+              const pointerId = event.pointerId;
+              const rect = nodesLayer.getBoundingClientRect();
+              const offsetX = event.clientX - rect.left - activeNode.x;
+              const offsetY = event.clientY - rect.top - activeNode.y;
+              let lastX = activeNode.x;
+              let lastY = activeNode.y;
+              let lastTime = performance.now();
+
+              element.setPointerCapture(pointerId);
+
+              const move = (moveEvent) => {
+                const now = performance.now();
+                const nextX = moveEvent.clientX - rect.left - offsetX;
+                const nextY = moveEvent.clientY - rect.top - offsetY;
+                const dt = Math.max(8, now - lastTime);
+
+                activeNode.x = nextX;
+                activeNode.y = nextY;
+                activeNode.vx = ((nextX - lastX) / dt) * 16;
+                activeNode.vy = ((nextY - lastY) / dt) * 16;
+                lastX = nextX;
+                lastY = nextY;
+                lastTime = now;
+                clampNode(activeNode);
+              };
+
+              const release = () => {
+                activeNode.dragging = false;
+                element.removeEventListener("pointermove", move);
+                element.removeEventListener("pointerup", release);
+                element.removeEventListener("pointercancel", release);
+                queueSave();
+              };
+
+              element.addEventListener("pointermove", move);
+              element.addEventListener("pointerup", release);
+              element.addEventListener("pointercancel", release);
+            });
+
+            nodeElements.set(node.id, element);
+            nodesLayer.appendChild(element);
+            requestMeasure();
+          }
+
+          element.style.setProperty("--accent", accentForDepth(node.depth));
+          element.classList.toggle("is-root", node.depth === 0);
+          element.classList.toggle("is-selected", node.id === selectedId);
+          element.querySelector(".node__kind").textContent =
+            node.depth === 0 ? "Complex problem" : `Fundamental truth ${node.depth}`;
+          element.querySelector(".node__text").textContent = node.text || "Untitled thought";
+          element.style.transform = `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%)`;
+        });
+
+        const liveLinkIds = new Set(links.map((link) => link.id));
+        linkElements.forEach((group, linkId) => {
+          if (!liveLinkIds.has(linkId)) {
+            group.remove();
+            linkElements.delete(linkId);
+          }
+        });
+
+        links.forEach((link) => {
+          const source = getNode(link.source);
+          const target = getNode(link.target);
+          if (!source || !target) {
+            return;
+          }
+
+          let group = linkElements.get(link.id);
+          if (!group) {
+            group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            const glow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            glow.setAttribute("class", "link--glow");
+            glow.setAttribute("filter", "url(#soft-glow)");
+            const core = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            core.setAttribute("class", "link--core");
+            group.append(glow, core);
+            linksSvg.appendChild(group);
+            linkElements.set(link.id, group);
+          }
+
+          const path = linkPath(source, target);
+          const accent = accentForDepth(target.depth);
+          const glow = group.children[0];
+          const core = group.children[1];
+          glow.setAttribute("d", path);
+          core.setAttribute("d", path);
+          glow.style.stroke = accent;
+          core.style.stroke = accent;
+          core.style.strokeOpacity = target.id === selectedId ? "0.55" : "0.3";
+          glow.style.strokeOpacity = target.id === selectedId ? "0.18" : "0.1";
+        });
+      }
+
+      function measureNodes() {
+        nodes.forEach((node) => {
+          const element = nodeElements.get(node.id);
+          if (!element) {
+            return;
+          }
+          const rect = element.getBoundingClientRect();
+          node.width = rect.width;
+          node.height = rect.height;
+          node.radius = Math.max(rect.width, rect.height) * 0.42;
+        });
+      }
+
+      function updatePhysics(time) {
+        const root = getRoot();
+        if (!root) {
+          return;
+        }
+
+        const centerX = centerTarget.x;
+        const centerY = centerTarget.y;
+
+        if (!root.dragging) {
+          root.vx += (centerX - root.x) * 0.001;
+          root.vy += (centerY - root.y) * 0.001;
+        }
+
+        for (let i = 0; i < nodes.length; i += 1) {
+          const a = nodes[i];
+          for (let j = i + 1; j < nodes.length; j += 1) {
+            const b = nodes[j];
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let distanceSquared = dx * dx + dy * dy;
+            if (distanceSquared < 0.01) {
+              dx = (Math.random() - 0.5) * 0.12;
+              dy = (Math.random() - 0.5) * 0.12;
+              distanceSquared = dx * dx + dy * dy;
+            }
+
+            const distance = Math.sqrt(distanceSquared);
+            const minDistance = a.radius + b.radius + 28;
+            const repulsion = 15000 / distanceSquared;
+            const collision = distance < minDistance ? (minDistance - distance) * 0.075 : 0;
+            const force = repulsion + collision;
+            const fx = (dx / distance) * force;
+            const fy = (dy / distance) * force;
+
+            if (!a.dragging) {
+              a.vx -= fx;
+              a.vy -= fy;
+            }
+
+            if (!b.dragging) {
+              b.vx += fx;
+              b.vy += fy;
+            }
+          }
+        }
+
+        links.forEach((link) => {
+          const source = getNode(link.source);
+          const target = getNode(link.target);
+          if (!source || !target) {
+            return;
+          }
+
+          const dx = target.x - source.x;
+          const dy = target.y - source.y;
+          const distance = Math.max(1, Math.hypot(dx, dy));
+          const idealDistance = 170 + Math.min(target.depth * 14, 56);
+          const spring = (distance - idealDistance) * 0.014;
+          const fx = (dx / distance) * spring;
+          const fy = (dy / distance) * spring;
+
+          if (!source.dragging) {
+            source.vx += fx;
+            source.vy += fy;
+          }
+
+          if (!target.dragging) {
+            target.vx -= fx;
+            target.vy -= fy;
+          }
+
+          if (!target.dragging) {
+            const orbitRadius = 120 + Math.min(target.depth * 26, 90);
+            const orbitAngle = target.seed + time * 0.00006;
+            const orbitX = source.x + Math.cos(orbitAngle) * orbitRadius;
+            const orbitY = source.y + Math.sin(orbitAngle) * orbitRadius;
+            target.vx += (orbitX - target.x) * 0.00022;
+            target.vy += (orbitY - target.y) * 0.00022;
+          }
+        });
+
+        nodes.forEach((node) => {
+          if (node.dragging) {
+            return;
+          }
+
+          node.vx += Math.cos(time * 0.00017 + node.seed * 1.8) * 0.006;
+          node.vy += Math.sin(time * 0.00015 + node.seed * 2.3) * 0.006;
+          node.vx *= 0.935;
+          node.vy *= 0.935;
+          node.x += node.vx;
+          node.y += node.vy;
+          clampNode(node);
+        });
+      }
+
+      function animate(time) {
+        if (!paused) {
+          updatePhysics(time);
+        }
+        syncDom();
+        if (needsMeasure) {
+          measureNodes();
+          needsMeasure = false;
+        }
+        requestAnimationFrame(animate);
+      }
+
+      editor.addEventListener("input", () => {
+        const selected = getNode(selectedId);
+        if (!selected) {
+          return;
+        }
+        selected.text = editor.value;
+        autoGrowEditor();
+        refreshCenterTarget();
+        const element = nodeElements.get(selected.id);
+        if (element) {
+          element.querySelector(".node__text").textContent = selected.text || "Untitled thought";
+        }
+        selectionPath.textContent = lineageFor(selected)
+          .map((part) => part.slice(0, 40))
+          .join(" / ");
+        requestMeasure();
+        queueSave();
+      });
+
+      editor.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+          event.preventDefault();
+          spawnChild(selectedId);
+        }
+      });
+
+      addChildButton.addEventListener("click", () => {
+        spawnChild(selectedId);
+      });
+
+      recenterButton.addEventListener("click", () => {
+        recenterGraph();
+      });
+
+      pauseButton.addEventListener("click", () => {
+        paused = !paused;
+        pauseButton.textContent = paused ? "Resume motion" : "Pause motion";
+        flowStatus.textContent = paused ? "Paused" : "Flowing";
+      });
+
+      resetButton.addEventListener("click", () => {
+        resetGraph();
+      });
+
+      window.addEventListener("resize", () => {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        refreshCenterTarget();
+        recenterGraph();
+        requestMeasure();
+        syncDom();
+      });
+
+      window.addEventListener("beforeunload", saveState);
+
+      refreshCenterTarget();
+      loadState();
+      syncDom();
+      selectNode(selectedId);
+      autoGrowEditor();
+      requestMeasure();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
